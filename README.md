@@ -1,6 +1,6 @@
 # Happ Server Extractor
 
-<img width="2560" height="1280" alt="Gemini_Generated_Image_e60e961efeb999f2" src="https://github.com/user-attachments/assets/266aa83b-e626-4fd2-ad31-2f075eb6253a" />
+<img width="2560" height="1280" alt="Happ Server Extractor Banner" src="https://github.com/user-attachments/assets/266aa83b-e626-4fd2-ad31-2f075eb6253a" />
 
 ---
 
@@ -8,14 +8,13 @@
 
 ## 🇷🇺 Описание
 
-**Happ Server Extractor** — полностью автономная портативная утилита для Windows 10/11 (x64) на чистом **C# 5.0 (.NET Framework 4.x WPF)**, которая извлекает адреса и параметры прокси-серверов из запущенного VPN-клиента **Happ** (HAP) и экспортирует их в стандартные URI-ссылки (`.txt` / буфер обмена), JSON и CSV.
+**Happ Server Extractor** — полностью автономная портативная утилита для Windows 10/11 (x64) на чистом **C# 5.0 (.NET Framework 4.x WPF)**, которая извлекает адреса и параметры прокси-серверов из запущенной прокси-утилиты **[Happ](https://github.com/Happ-proxy/happ-desktop)** ([happ.su](https://www.happ.su/main), кроссплатформенный прокси-клиент на базе ядра Xray) и экспортирует их в стандартные URI-ссылки (`.txt` / буфер обмена), JSON и CSV.
 
-<img width="1556" height="515" alt="image" src="https://github.com/user-attachments/assets/a28328bd-92fe-4691-8e00-6d4e7a64d442" />
+<img width="1556" height="515" alt="Happ Server Extractor Interface" src="https://github.com/user-attachments/assets/a28328bd-92fe-4691-8e00-6d4e7a64d442" />
 
+В первую очередь утилита создавалась и полностью протестирована для **[v2rayN](https://github.com/2dust/v2rayN)**, однако стандартный формат экспортируемых ссылок позволяет переносить список серверов и в другие аналогичные Xray / sing-box прокси-клиенты (например, **[NekoBox / NekoRay](https://github.com/qr243vbi/nekobox)**, **[Throne](https://github.com/throneproj/Throne)**, **[Hiddify](https://github.com/hiddify/hiddify-app)**, **[Karing](https://github.com/KaringX/karing)**, **[v2rayNG](https://github.com/2dust/v2rayNG)** и др.).
 
-В первую очередь утилита создавалась и полностью протестирована для **[v2rayN](https://github.com/2dust/v2rayN)**, однако стандартный формат экспортируемых ссылок позволяет переносить список серверов и в другие аналогичные Xray / sing-box клиенты (например, **[NekoBox / NekoRay](https://github.com/qr243vbi/nekobox)**, **Throne**, **Hiddify**, **Karing**, **v2rayNG** и др.).
-
-Утилита компилируется в **один самодостаточный исполняемый файл `HappServerExtractor.exe`** (~1.4 МБ) со встроенными шрифтами и иконками — запускается прямо с USB-флешки **без Python и без сторонних библиотек**.
+Утилита компилируется в **один самодостаточный исполняемый файл `HappServerExtractor.exe`** (~1.4 МБ) со встроенными шрифтами и иконками — запускается прямо с USB-флешки **без сторонних библиотек**.
 
 ### Совместимые клиенты
 Экспортируемые ссылки (`vless://`, `hysteria2://`, `trojan://`, `vmess://`, `ss://`) соответствуют общепринятому формату share-ссылок Xray / V2Ray и легко переносятся через буфер обмена (`Ctrl+V`) или текстовый файл `output/happ_servers.txt`:
@@ -31,7 +30,7 @@
 > Полная проверка работоспособности выполняется в **v2rayN**. В остальных клиентах поддержка отдельных транспортов (например, `xHTTP`) зависит от версии встроенного ядра Xray / sing-box в самом клиенте.
 
 ### Основные возможности
-- **Полная автономность (Zero Dependencies)**: один файл `HappServerExtractor.exe` — не требует Python, pip, NuGet или внешних DLL. Служебные папки (`config/`, `data/`, `output/`, `logs/`) создаются рядом с EXE только по мере необходимости.
+- **Полная автономность (Zero Dependencies)**: один файл `HappServerExtractor.exe` — не требует установки внешних библиотек, пакетов или дополнительных DLL. Служебные папки (`config/`, `data/`, `output/`, `logs/`) создаются рядом с EXE только по мере необходимости.
 - **Однопроходный сканер памяти `Happ.exe`**: x64-безопасный Win32 API (`VirtualQueryEx` / `ReadProcessMemory` с пропуском `PAGE_GUARD` и `PAGE_NOACCESS`), извлечение Xray JSON (`UTF-16LE` + `UTF-8` fallback), строково-осведомлённый разбор объектов и защита от бинарного `float32`/CJK mojibake.
 - **Поддержка 6 протоколов**: `VLESS` (`tcp`, `grpc`, `xhttp`, `ws`; `reality` / `tls` / `none`), `Hysteria / Hysteria 2` (`udp` / QUIC + `obfs`), `Trojan`, `VMess` (Base64 JSON v2), `Shadowsocks` (SIP002) — с корректной обработкой IPv6, `encryption=none` и очисткой `flow` на не-TCP транспортах.
 - **Точная 1-к-1 классификация подписок**: потокобезопасный разбор `%LOCALAPPDATA%\Happ\logs\subscription_log.txt`, 4-уровневая матрица оценок (`serverMap` → бренд-токены → количество узлов → свежесть/присутствие в ОЗУ) и оптимальное 1-к-1 назначение через динамическое программирование по битмаску.
@@ -39,20 +38,20 @@
 - **Нативный WPF-интерфейс и CLI**:
   - тёмная тема (*Tactical Carbon & Phosphor Amber*) и светлая тема (*Brushed Aluminum & Warm Amber*) с автопереключением под тему Windows (`RU | EN`);
   - встроенные шрифты **Geist / Geist Mono** и multi-DPI иконка;
-  - экспорт в **V2RayN (`TXT`)**, **JSON**, **CSV** и напрямую в **буфер обмена** (`Ctrl+V` в V2RayN);
+  - экспорт в **TXT (URI)**, **JSON**, **CSV** и напрямую в **буфер обмена** (`Ctrl+V` в v2rayN и аналоги);
   - локальная база сессии `data/servers_db.json`, импорт ранее сохранённых `.json`/`.txt` файлов из `output/` (без запуска Happ), кнопка полного сброса (очищает память, БД и буфер обмена);
   - `2×ЛКМ` — просмотр и поштучное копирование полей/JSON, `2×ПКМ` — мгновенное копирование URI.
 
 ### Требования
 - **ОС**: Windows 10 / Windows 11 (64-bit / x64).
 - **Среда выполнения**: встроенный в Windows **.NET Framework 4.x** (установлен в системе по умолчанию).
-- **Python / сторонние библиотеки**: **не требуются** (проект написан на чистом C# 5.0 без NuGet/pip/npm зависимостей).
+- **Сторонние зависимости**: **не требуются** (чистый C# 5.0, только системные сборки Windows).
 - **Для сборки из исходников (опционально)**: встроенный в Windows компилятор `csc.exe` (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`) и PowerShell 5.1+; для цифровой подписи EXE опционально используется `signtool.exe` из Windows SDK.
 
 ### Установка и запуск
 
 #### Вариант 1: Готовый портативный EXE (рекомендуется)
-1. Скачайте **`HappServerExtractor.exe`** со страницы [Releases](../../releases).
+1. Скачайте **`HappServerExtractor.exe`** со страницы [Releases](https://github.com/sandr1x/happ-server-extractor/releases).
 2. Скопируйте файл в любую папку или на USB-флешку и запустите двойным кликом.
 
 #### Вариант 2: Сборка из исходников
@@ -73,7 +72,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1
 ### Примеры использования
 
 #### Графический интерфейс (GUI)
-1. Запустите клиент **Happ** и убедитесь, что ваши подписки обновлены.
+1. Запустите прокси-клиент **Happ** и убедитесь, что ваши подписки обновлены.
 2. Откройте **`HappServerExtractor.exe`** и нажмите **«Извлечь из Happ»**.
 3. При необходимости нажмите **«Пинг»** для проверки задержек и включите тумблер **«Только рабочие»**.
 4. Выберите нужную подписку (или `Все`), режим экспорта (`V2RayN (TXT)`, `Полный (ALL)`, `JSON`, `Буфер`) и нажмите **«Экспортировать»** / **«Копировать»**, затем вставьте серверы в **v2rayN** (или **NekoBox / NekoRay / Hiddify**) через `Ctrl+V`.
@@ -92,7 +91,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1
 ```
 
 ### Дисклеймер
-> Данная утилита предназначена **исключительно для личного использования** — резервного копирования, диагностики и переноса **ваших собственных** конфигураций и подписок в совместимые клиенты (V2Ray / V2RayN / Xray).
+> Данная утилита предназначена **исключительно для личного использования** — резервного копирования, диагностики и переноса **ваших собственных** прокси-конфигураций и подписок в совместимые клиенты (v2rayN, NekoBox / NekoRay, Hiddify и др.).
 > Проект не содержит встроенных серверов, ключей или подписок. Автор не несёт ответственности за любое неправомерное использование программного обеспечения, нарушение условий сервисов третьих лиц или законодательства вашей юрисдикции.
 
 ### Лицензия
@@ -103,11 +102,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1
 
 ## 🇬🇧 Overview
 
-**Happ Server Extractor** is a standalone portable Windows 10/11 (x64) utility written in pure **C# 5.0 (.NET Framework 4.x WPF)** that extracts proxy server addresses and configurations from a running **Happ** (HAP) VPN client and exports them as standard share links (`.txt` / clipboard), JSON, and CSV.
+**Happ Server Extractor** is a standalone portable Windows 10/11 (x64) utility written in pure **C# 5.0 (.NET Framework 4.x WPF)** that extracts proxy server addresses and configurations from a running **[Happ](https://github.com/Happ-proxy/happ-desktop)** ([happ.su](https://www.happ.su/main)) proxy utility (an Xray-based cross-platform proxy client) and exports them as standard share links (`.txt` / clipboard), JSON, and CSV.
 
-It was primarily built and thoroughly tested for **[v2rayN](https://github.com/2dust/v2rayN)** (guaranteed compatibility), while its standard URI output can also be imported into other Xray / sing-box clients such as **[NekoBox / NekoRay](https://github.com/qr243vbi/nekobox)**, **Throne**, **Hiddify**, **Karing**, **v2rayNG**, and similar apps.
+It was primarily built and thoroughly tested for **[v2rayN](https://github.com/2dust/v2rayN)** (guaranteed compatibility), while its standard URI output can also be imported into other Xray / sing-box proxy clients such as **[NekoBox / NekoRay](https://github.com/qr243vbi/nekobox)**, **[Throne](https://github.com/throneproj/Throne)**, **[Hiddify](https://github.com/hiddify/hiddify-app)**, **[Karing](https://github.com/KaringX/karing)**, **[v2rayNG](https://github.com/2dust/v2rayNG)**, and similar apps.
 
-It compiles into a **single self-contained executable (`HappServerExtractor.exe`, ~1.4 MB)** with embedded fonts and icons — ready to run straight from a USB flash drive with **zero Python and zero third-party dependencies**.
+It compiles into a **single self-contained executable (`HappServerExtractor.exe`, ~1.4 MB)** with embedded fonts and icons — ready to run straight from a USB flash drive with **zero third-party dependencies**.
 
 ### Compatible Clients
 Exported share links (`vless://`, `hysteria2://`, `trojan://`, `vmess://`, `ss://`) follow the standard Xray / V2Ray URI format and can be pasted directly (`Ctrl+V`) or imported from `output/happ_servers.txt`:
@@ -123,7 +122,7 @@ Exported share links (`vless://`, `hysteria2://`, `trojan://`, `vmess://`, `ss:/
 > Full end-to-end verification is performed on **v2rayN**. In third-party clients, support for specific transports (such as `xHTTP`) depends on the Xray / sing-box core version bundled with that client.
 
 ### Key Features
-- **Single-EXE Portable (Zero Dependencies)**: no Python, pip, NuGet, or external DLLs required. Runtime directories (`config/`, `data/`, `output/`, `logs/`) are created next to the executable only on demand.
+- **Single-EXE Portable (Zero Dependencies)**: no external libraries, runtime packages, or extra DLLs required. Runtime directories (`config/`, `data/`, `output/`, `logs/`) are created next to the executable only on demand.
 - **Single-Pass Process Memory Scanner**: x64-safe Win32 API (`VirtualQueryEx` / `ReadProcessMemory`), `UTF-16LE` + `UTF-8` Xray JSON extraction, string-aware JSON balancing, and binary `float32`/CJK mojibake filtering.
 - **6 Supported Protocols**: `VLESS` (`tcp`, `grpc`, `xhttp`, `ws`; `reality` / `tls` / `none`), `Hysteria / Hysteria 2` (`udp` / QUIC + `obfs`), `Trojan`, `VMess` (Base64 JSON v2), and `Shadowsocks` (SIP002), including IPv6 bracket formatting and non-TCP `flow` sanitization.
 - **Accurate 1-to-1 Subscription Matching**: thread-safe `subscription_log.txt` parser, 4-tier scoring (`serverMap`, brand tokens, server count proximity, memory presence/recency), and bitmask DP 1-to-1 assignment.
@@ -133,11 +132,11 @@ Exported share links (`vless://`, `hysteria2://`, `trojan://`, `vmess://`, `ss:/
 ### Requirements
 - **OS**: Windows 10 / Windows 11 (64-bit / x64).
 - **Runtime**: built-in **.NET Framework 4.x** (preinstalled on Windows 10/11).
-- **Python / External Libraries**: **None** (Zero Dependencies).
+- **External Dependencies**: **None** (pure C# 5.0 using built-in Windows assemblies only).
 - **Building from source (optional)**: built-in Windows `csc.exe` (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`) and PowerShell 5.1+; `signtool.exe` (Windows SDK) is optional for local SHA-256 signing.
 
 ### Installation & Usage
-1. Download **`HappServerExtractor.exe`** from [Releases](../../releases) — or build from source:
+1. Download **`HappServerExtractor.exe`** from [Releases](https://github.com/sandr1x/happ-server-extractor/releases) — or build from source:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File build\build_and_sign.ps1 -SkipSign
    powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1
@@ -155,7 +154,7 @@ CLI automation:
 ```
 
 ### Disclaimer
-> This tool is intended **strictly for personal use** — backing up, inspecting, and migrating **your own** VPN configurations and subscriptions to compatible clients (V2Ray / V2RayN / Xray). It contains no bundled servers, keys, or subscriptions. The author assumes no liability for any misuse or violation of third-party terms of service or applicable laws.
+> This tool is intended **strictly for personal use** — backing up, inspecting, and migrating **your own** proxy configurations and subscriptions to compatible clients (v2rayN, NekoBox / NekoRay, Hiddify, etc.). It contains no bundled servers, keys, or subscriptions. The author assumes no liability for any misuse or violation of third-party terms of service or applicable laws.
 
 ### License
 Licensed under the **MIT License** — see [LICENSE](LICENSE) (`Copyright (c) 2026 sandr1x`).
