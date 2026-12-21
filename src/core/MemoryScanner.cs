@@ -569,10 +569,15 @@ namespace HappServerExtractorCore
             if (!Win32Api.IsValidHandle(handle))
             {
                 int err = Marshal.GetLastWin32Error();
-                throw new UnauthorizedAccessException(
-                    string.Format(
-                        "Не удалось открыть процесс Happ.exe (PID: {0}). Код ошибки Win32: {1}. Попробуйте запустить утилиту от имени Администратора.",
-                        pid, err));
+                string errRu = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Не удалось открыть процесс Happ.exe (PID: {0}). Код ошибки Win32: {1}. Попробуйте запустить утилиту от имени Администратора.",
+                    pid, err);
+                string errEn = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Failed to open Happ.exe process (PID: {0}). Win32 error code: {1}. Try running the utility as Administrator.",
+                    pid, err);
+                throw CoreError.Attach(new UnauthorizedAccessException(errRu), errRu, errEn);
             }
 
             MemoryScanResult result = new MemoryScanResult();
@@ -595,7 +600,7 @@ namespace HappServerExtractorCore
 
             try
             {
-                AppLogger.Info("Scanner", "Начало однопроходного сканирования памяти процесса PID: " + pid);
+                AppLogger.Info("Scanner", "Starting single-pass memory scan for PID: " + pid);
                 while (addr < Win32Api.MAX_USER_ADDRESS_X64)
                 {
                     Win32Api.MEMORY_BASIC_INFORMATION mbi;
@@ -676,7 +681,7 @@ namespace HappServerExtractorCore
                 "Scanner",
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Сканирование завершено за {0:0.00}с: регионов={1}, байт={2}, конфигов={3}, заголовков_подписок={4}, записей_подписок={5}",
+                    "Memory scan completed in {0:0.00}s: regions={1}, bytes={2}, configs={3}, sub_titles={4}, sub_records={5}",
                     result.ElapsedSec, result.RegionsScanned, result.BytesScanned,
                     result.RawConfigs.Count, result.MemSubTitles.Count, result.MemSubRecords.Count));
             return result;

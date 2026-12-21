@@ -78,7 +78,7 @@ namespace HappServerExtractorCore
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("CoreSession", "Не удалось сохранить локальную базу серверов: " + ex.Message);
+                AppLogger.Warning("CoreSession", "Failed to save local server database: " + ex.Message);
             }
         }
 
@@ -430,8 +430,10 @@ namespace HappServerExtractorCore
             Dictionary<string, object> resp = HandleCommand(req);
             if (!JsonUtil.GetBool(resp, "ok", false))
             {
-                string err = JsonUtil.GetStr(resp, "error", "Неизвестная ошибка ядра.");
-                throw new InvalidOperationException(err);
+                string errFallback = JsonUtil.GetStr(resp, "error", "Неизвестная ошибка ядра.");
+                string errRu = JsonUtil.GetStr(resp, "error_ru", errFallback);
+                string errEn = JsonUtil.GetStr(resp, "error_en", resp.ContainsKey("error") ? errFallback : "Unknown core error.");
+                throw new CoreCallException(errRu, errEn);
             }
             Dictionary<string, object> data = JsonUtil.GetDict(resp, "data");
             return data ?? new Dictionary<string, object>();
@@ -473,8 +475,12 @@ namespace HappServerExtractorCore
                     }
                     else
                     {
+                        string unknownRu = "Неизвестная команда: " + cmd;
+                        string unknownEn = "Unknown command: " + cmd;
                         resp["ok"] = false;
-                        resp["error"] = "Неизвестная команда: " + cmd;
+                        resp["error"] = unknownRu;
+                        resp["error_ru"] = unknownRu;
+                        resp["error_en"] = unknownEn;
                         return resp;
                     }
 
@@ -484,9 +490,13 @@ namespace HappServerExtractorCore
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Error("CoreSession", "Ошибка команды '" + cmd + "': " + ex.Message);
+                    string errRu = CoreError.GetRu(ex);
+                    string errEn = CoreError.GetEn(ex);
+                    AppLogger.Error("CoreSession", "Command '" + cmd + "' failed: " + errEn);
                     resp["ok"] = false;
-                    resp["error"] = ex.Message;
+                    resp["error"] = errRu;
+                    resp["error_ru"] = errRu;
+                    resp["error_en"] = errEn;
                     return resp;
                 }
             }
@@ -537,7 +547,9 @@ namespace HappServerExtractorCore
         {
             Dictionary<string, object> proc = Detector.FindHappProcess();
             if (proc == null)
-                throw new InvalidOperationException("Процесс Happ.exe не запущен. Откройте Happ и обновите подписки.");
+                throw CoreError.InvalidOp(
+                    "Процесс Happ.exe не запущен. Откройте Happ и обновите подписки.",
+                    "Happ.exe is not running. Open Happ and update your subscriptions.");
 
             int pid = JsonUtil.GetInt(proc, "pid", 0);
             List<Dictionary<string, object>> logSubs = SubscriptionMatcher.ParseSubscriptionsFromLog(null);
@@ -547,11 +559,15 @@ namespace HappServerExtractorCore
 
             MemoryScanResult scanRes = MemoryScanner.ScanHappMemoryFull(pid, candidateSids);
             if (scanRes.RawConfigs.Count == 0)
-                throw new InvalidOperationException("В памяти Happ не найдено конфигураций серверов. Нажмите 'Обновить' в Happ.");
+                throw CoreError.InvalidOp(
+                    "В памяти Happ не найдено конфигураций серверов. Нажмите 'Обновить' в Happ.",
+                    "No server configurations found in Happ memory. Click 'Update' in Happ.");
 
             List<Dictionary<string, object>> servers = Normalizer.NormalizeAndDeduplicate(scanRes.RawConfigs);
             if (servers.Count == 0)
-                throw new InvalidOperationException("Не удалось нормализовать ни одного валидного сервера.");
+                throw CoreError.InvalidOp(
+                    "Не удалось нормализовать ни одного валидного сервера.",
+                    "Failed to normalize any valid servers.");
 
             Dictionary<string, Dictionary<string, object>> subsSummary = SubscriptionMatcher.ClassifyServersBySubscription(
                 servers,
@@ -591,7 +607,9 @@ namespace HappServerExtractorCore
             string subName;
             List<KeyValuePair<int, Dictionary<string, object>>> indexed = SelectIndexedServers(subKey, indices, false, out subName);
             if (indexed.Count == 0)
-                throw new InvalidOperationException("Нет серверов для проверки пинга. Сначала извлеките серверы из Happ.");
+                throw CoreError.InvalidOp(
+                    "Нет серверов для проверки пинга. Сначала извлеките серверы из Happ.",
+                    "No servers available to ping. Extract servers from Happ first.");
 
             Stopwatch sw = Stopwatch.StartNew();
             Dictionary<int, Dictionary<string, object>> batch = Pinger.PingServersBatch(indexed, timeout, 24);
@@ -643,7 +661,10 @@ namespace HappServerExtractorCore
         {
             int idx = JsonUtil.GetInt(req, "idx", -1);
             if (idx < 0 || idx >= Servers.Count)
-                throw new ArgumentOutOfRangeException("idx", "Сервер с индексом " + idx + " не найден.");
+                throw CoreError.Attach(
+                    new ArgumentOutOfRangeException("idx", "Сервер с индексом " + idx + " не найден."),
+                    "Сервер с индексом " + idx + " не найден.",
+                    "Server with index " + idx + " was not found.");
 
             Dictionary<string, object> s = Servers[idx];
             string statKey;
@@ -729,8 +750,12 @@ namespace HappServerExtractorCore
             if (targetServers.Count == 0)
             {
                 if (onlyAlive && PingResults.Count > 0)
-                    throw new InvalidOperationException("Нет рабочих серверов в выбранной подписке по результатам пинга.");
-                throw new InvalidOperationException("Нет серверов для экспорта. Сначала выполните сканирование Happ.");
+                    throw CoreError.InvalidOp(
+                        "Нет рабочих серверов в выбранной подписке по результатам пинга.",
+                        "No alive servers in the selected subscription based on ping results.");
+                throw CoreError.InvalidOp(
+                    "Нет серверов для экспорта. Сначала выполните сканирование Happ.",
+                    "No servers to export. Extract servers from Happ first.");
             }
 
             Dictionary<string, object> cfg = new Dictionary<string, object>(Settings);
@@ -822,8 +847,12 @@ namespace HappServerExtractorCore
             if (targetServers.Count == 0)
             {
                 if (onlyAlive && PingResults.Count > 0)
-                    throw new InvalidOperationException("Нет рабочих серверов для копирования по результатам пинга.");
-                throw new InvalidOperationException("Нет серверов для копирования.");
+                    throw CoreError.InvalidOp(
+                        "Нет рабочих серверов для копирования по результатам пинга.",
+                        "No alive servers to copy based on ping results.");
+                throw CoreError.InvalidOp(
+                    "Нет серверов для копирования.",
+                    "No servers to copy.");
             }
 
             List<string> links = new List<string>();
@@ -835,7 +864,9 @@ namespace HappServerExtractorCore
                     links.Add(uri);
             }
             if (links.Count == 0)
-                throw new InvalidOperationException("Не удалось сформировать ни одной ссылки.");
+                throw CoreError.InvalidOp(
+                    "Не удалось сформировать ни одной ссылки.",
+                    "Failed to build any share links.");
 
             bool copied = Win32Api.CopyToClipboard(string.Join("\n", links.ToArray()) + "\n");
             Dictionary<string, object> data = new Dictionary<string, object>();
@@ -887,7 +918,7 @@ namespace HappServerExtractorCore
 
             AppLogger.Info(
                 "CoreSession",
-                string.Format("Список серверов очищен (было {0} узлов, db_cleared={1}, cb_cleared={2})", prevCount, dbCleared, cbCleared));
+                string.Format(CultureInfo.InvariantCulture, "Server list cleared (previous_nodes={0}, db_cleared={1}, cb_cleared={2})", prevCount, dbCleared, cbCleared));
 
             Dictionary<string, object> data = new Dictionary<string, object>();
             data["cleared"] = prevCount;
@@ -911,8 +942,12 @@ namespace HappServerExtractorCore
             if (!res.HasData)
             {
                 if (!string.IsNullOrEmpty(filePath))
-                    throw new InvalidOperationException("В выбранном файле не найдено валидных серверов: " + Path.GetFileName(filePath));
-                throw new InvalidOperationException("В папке output не найдено сохранённых файлов серверов (.json / .txt).");
+                    throw CoreError.InvalidOp(
+                        "В выбранном файле не найдено валидных серверов: " + Path.GetFileName(filePath),
+                        "No valid servers found in the selected file: " + Path.GetFileName(filePath));
+                throw CoreError.InvalidOp(
+                    "В папке output не найдено сохранённых файлов серверов (.json / .txt).",
+                    "No saved server files (.json / .txt) found in the output folder.");
             }
 
             Servers = res.Servers;
@@ -943,7 +978,10 @@ namespace HappServerExtractorCore
         {
             Dictionary<string, object> incoming = JsonUtil.GetDict(req, "settings");
             if (incoming == null)
-                throw new ArgumentException("Некорректный объект settings.");
+                throw CoreError.Attach(
+                    new ArgumentException("Некорректный объект settings."),
+                    "Некорректный объект settings.",
+                    "Invalid settings object.");
             foreach (KeyValuePair<string, object> kv in incoming)
                 Settings[kv.Key] = kv.Value;
 

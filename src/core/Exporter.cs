@@ -328,7 +328,7 @@ namespace HappServerExtractorCore
                 return BuildShadowsocksUri(s);
             }
 
-            AppLogger.Warning("Exporter", "Пропущен неподдерживаемый протокол: " + proto + " (" + JsonUtil.GetStr(s, "name", "") + ")");
+            AppLogger.Warning("Exporter", "Skipped unsupported protocol: " + proto + " (" + JsonUtil.GetStr(s, "name", "") + ")");
             statKey = "Неизвестный (" + proto + ")";
             return null;
         }
@@ -376,7 +376,7 @@ namespace HappServerExtractorCore
                 string txtPath = Path.Combine(outputDir, txtFilename);
                 File.WriteAllText(txtPath, content, utf8NoBom);
                 res.SavedFiles["txt"] = txtPath;
-                AppLogger.Info("Exporter", "Сохранен файл для V2RayN: " + txtPath + " (" + res.Links.Count + " строк)");
+                AppLogger.Info("Exporter", "Saved V2RayN URI file: " + txtPath + " (" + res.Links.Count + " lines)");
 
                 if (!isAll)
                 {
@@ -386,7 +386,7 @@ namespace HappServerExtractorCore
                         string subTxtPath = Path.Combine(outputDir, "happ_servers_" + safeSub + ".txt");
                         File.WriteAllText(subTxtPath, content, utf8NoBom);
                         res.SavedFiles["sub_txt"] = subTxtPath;
-                        AppLogger.Info("Exporter", "Сохранен именной файл подписки: " + subTxtPath);
+                        AppLogger.Info("Exporter", "Saved subscription URI file: " + subTxtPath);
                     }
                 }
             }
@@ -417,7 +417,7 @@ namespace HappServerExtractorCore
 
                 File.WriteAllText(jsonPath, JsonUtil.Stringify(exportPayload, true), utf8NoBom);
                 res.SavedFiles["json"] = jsonPath;
-                AppLogger.Info("Exporter", "Сохранен дамп конфигураций JSON: " + jsonPath);
+                AppLogger.Info("Exporter", "Saved JSON configuration dump: " + jsonPath);
             }
 
             // 3. CSV summary (UTF-8-SIG with BOM for Excel compatibility)
@@ -461,7 +461,7 @@ namespace HappServerExtractorCore
                 }
                 File.WriteAllText(csvPath, csv.ToString(), new UTF8Encoding(true));
                 res.SavedFiles["csv"] = csvPath;
-                AppLogger.Info("Exporter", "Сохранена сводная таблица CSV: " + csvPath);
+                AppLogger.Info("Exporter", "Saved CSV summary table: " + csvPath);
             }
 
             return res;

@@ -290,7 +290,7 @@ namespace HappServerExtractorCore
             catch (Exception ex)
             {
                 Console.WriteLine("\n[СБОЙ СКАНИРОВАНИЯ] Произошла непредвиденная ошибка: " + ex.Message);
-                AppLogger.Error("CliRunner", "Сбой при сканировании памяти: " + ex.ToString());
+                AppLogger.Error("CliRunner", "Memory scan failed: " + ex.ToString());
                 return 1;
             }
 

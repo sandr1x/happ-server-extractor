@@ -283,7 +283,7 @@ namespace HappServerExtractorCore
             for (int i = 0; i < orderedKeys.Count; i++)
                 result.Add(allServers[orderedKeys[i]]);
 
-            AppLogger.Info("Normalizer", "Нормализовано уникальных серверов: " + result.Count);
+            AppLogger.Info("Normalizer", "Normalized unique servers: " + result.Count);
             return result;
         }
     }

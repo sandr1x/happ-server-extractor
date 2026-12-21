@@ -39,7 +39,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Ошибка компиляции автотестов (код $LASTEXITCODE)."
 }
 
-Write-Host "[2/2] Запуск 16 автотестов..." -ForegroundColor Cyan
+Write-Host "[2/2] Запуск 17 автотестов..." -ForegroundColor Cyan
 & $RunnerExe
 $exitCode = $LASTEXITCODE
 Remove-Item -LiteralPath $RunnerExe -Force -ErrorAction SilentlyContinue

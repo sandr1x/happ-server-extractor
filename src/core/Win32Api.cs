@@ -264,7 +264,7 @@ namespace HappServerExtractorCore
                     return false;
                 }
 
-                AppLogger.Info("Clipboard", "Текст успешно скопирован в буфер обмена через Win32 API.");
+                AppLogger.Info("Clipboard", "Copied text to clipboard via Win32 API.");
                 return true;
             }
             finally
@@ -285,7 +285,7 @@ namespace HappServerExtractorCore
             }
             catch (Exception ex)
             {
-                AppLogger.Debug("Clipboard", "Win32 OpenClipboard завершился исключением: " + ex.Message);
+                AppLogger.Debug("Clipboard", "Win32 OpenClipboard threw exception: " + ex.Message);
             }
 
             try
@@ -307,14 +307,14 @@ namespace HappServerExtractorCore
                     proc.StandardInput.Close();
                     if (proc.WaitForExit(5000) && proc.ExitCode == 0)
                     {
-                        AppLogger.Info("Clipboard", "Текст успешно скопирован в буфер обмена через PowerShell.");
+                        AppLogger.Info("Clipboard", "Copied text to clipboard via PowerShell fallback.");
                         return true;
                     }
                 }
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("Clipboard", "PowerShell Set-Clipboard завершился ошибкой: " + ex.Message);
+                AppLogger.Warning("Clipboard", "PowerShell Set-Clipboard failed: " + ex.Message);
             }
 
             return false;
@@ -330,7 +330,7 @@ namespace HappServerExtractorCore
                     {
                         if (EmptyClipboard())
                         {
-                            AppLogger.Info("Clipboard", "Буфер обмена очищен через Win32 API.");
+                            AppLogger.Info("Clipboard", "Cleared clipboard via Win32 API.");
                             return true;
                         }
                     }
@@ -342,7 +342,7 @@ namespace HappServerExtractorCore
             }
             catch (Exception ex)
             {
-                AppLogger.Debug("Clipboard", "Win32 EmptyClipboard завершился исключением: " + ex.Message);
+                AppLogger.Debug("Clipboard", "Win32 EmptyClipboard threw exception: " + ex.Message);
             }
 
             try
@@ -358,14 +358,14 @@ namespace HappServerExtractorCore
                 {
                     if (proc != null && proc.WaitForExit(5000) && proc.ExitCode == 0)
                     {
-                        AppLogger.Info("Clipboard", "Буфер обмена очищен через PowerShell.");
+                        AppLogger.Info("Clipboard", "Cleared clipboard via PowerShell fallback.");
                         return true;
                     }
                 }
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("Clipboard", "PowerShell очистка буфера завершилась ошибкой: " + ex.Message);
+                AppLogger.Warning("Clipboard", "PowerShell clipboard clear failed: " + ex.Message);
             }
 
             return false;

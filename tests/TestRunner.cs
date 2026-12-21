@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using HappServerExtractorCore;
@@ -1044,6 +1045,143 @@ namespace HappServerExtractorTests
             }
         }
 
+        // 17. English file logs, bilingual core errors, live RU/EN GUI event log & persistence
+        private static void TestEnglishFileLogsBilingualErrorsAndGuiLogPersistence()
+        {
+            string tmp = CreateTempDir();
+            string tmpUi = CreateTempDir();
+            Regex cyrillicRe = new Regex(@"[\u0400-\u04FF]");
+            try
+            {
+                Dictionary<string, object> settings = Storage.CreateDefaultSettings();
+                settings["auto_copy_clipboard"] = false;
+                CoreSession session = new CoreSession(tmp, settings);
+
+                // Bilingual error checks on clean session (empty output/ & server list)
+                Dictionary<string, object>[] errReqs = new Dictionary<string, object>[]
+                {
+                    Cmd("ping"),
+                    Cmd("export", "mode", "v2rayn", "sub_key", "__ALL__"),
+                    Cmd("get_server_config", "idx", 999),
+                    Cmd("import_output"),
+                    Cmd("nonexistent_cmd")
+                };
+                for (int i = 0; i < errReqs.Length; i++)
+                {
+                    Dictionary<string, object> resp = session.HandleCommand(errReqs[i]);
+                    string cmdName = JsonUtil.GetStr(errReqs[i], "cmd", "");
+                    AssertFalse(JsonUtil.GetBool(resp, "ok", true), cmdName + " must fail");
+                    string errRu = JsonUtil.GetStr(resp, "error_ru", "");
+                    string errEn = JsonUtil.GetStr(resp, "error_en", "");
+                    AssertTrue(cyrillicRe.IsMatch(errRu), cmdName + " error_ru must be Russian");
+                    AssertTrue(!string.IsNullOrEmpty(errEn) && !cyrillicRe.IsMatch(errEn), cmdName + " error_en must be English");
+                    AssertEqual(JsonUtil.GetStr(resp, "error", ""), errRu, cmdName + " default error preserved");
+                }
+
+                Dictionary<string, object> s1 = new Dictionary<string, object>();
+                s1["id"] = "l1"; s1["name"] = "Node #1"; s1["subscription"] = "Nordic VPN"; s1["sub_id"] = "-100000001";
+                s1["protocol"] = "vless"; s1["network"] = "tcp"; s1["security"] = "reality"; s1["is_reality"] = true;
+                s1["address"] = "node1.example.com"; s1["port"] = 443; s1["sni"] = "sni.example.com";
+                s1["uuid"] = "00000000-0000-0000-0000-000000000055"; s1["publicKey"] = "SYNTH_PBK_LOG";
+                s1["shortId"] = "abcd"; s1["flow"] = "xtls-rprx-vision";
+
+                Dictionary<string, object> sub1 = new Dictionary<string, object>();
+                sub1["id"] = "-100000001"; sub1["servers"] = new List<Dictionary<string, object>> { s1 };
+                sub1["in_memory"] = true; sub1["match_reason"] = "domain"; sub1["match_score"] = 500.0; sub1["domain"] = "nordic.test";
+                session.Servers = new List<Dictionary<string, object>> { s1 };
+                session.SubsSummary["Nordic VPN"] = sub1;
+
+                AssertTrue(JsonUtil.GetBool(session.HandleCommand(Cmd("export", "mode", "v2rayn", "sub_key", "__ALL__")), "ok", false), "export ok for file log");
+                AssertTrue(JsonUtil.GetBool(session.HandleCommand(Cmd("clear", "clear_clipboard", false)), "ok", false), "clear ok for file log");
+                AssertTrue(JsonUtil.GetBool(session.HandleCommand(Cmd("diagnose")), "ok", false), "diagnose ok for file log");
+
+                // Empty file import error check
+                string emptyTxt = Path.Combine(tmp, "empty_nodes.txt");
+                File.WriteAllText(emptyTxt, "", new UTF8Encoding(false));
+                Dictionary<string, object> emptyFileResp = session.HandleCommand(Cmd("import_output", "file_path", emptyTxt));
+                AssertFalse(JsonUtil.GetBool(emptyFileResp, "ok", true), "empty file import must fail");
+                AssertTrue(cyrillicRe.IsMatch(JsonUtil.GetStr(emptyFileResp, "error_ru", "")), "empty file error_ru Russian");
+                AssertFalse(cyrillicRe.IsMatch(JsonUtil.GetStr(emptyFileResp, "error_en", "")), "empty file error_en English");
+
+                // Verify extractor.log is strictly English
+                string logPath = Path.Combine(tmp, "logs", "extractor.log");
+                AssertTrue(File.Exists(logPath), "extractor.log exists");
+                string logContent = File.ReadAllText(logPath, Encoding.UTF8);
+                AssertContains(logContent, "Server database saved:", "English save log");
+                AssertContains(logContent, "Local server database cleared:", "English clear log");
+                AssertContains(logContent, "Command 'ping' failed: No servers available to ping.", "English ping error log");
+                AssertFalse(cyrillicRe.IsMatch(logContent), "extractor.log must not contain Cyrillic");
+
+                // Verify Call() throws CoreCallException (subclass of InvalidOperationException)
+                bool caughtCoreCall = false;
+                try
+                {
+                    session.Call("ping", null);
+                }
+                catch (CoreCallException ex)
+                {
+                    caughtCoreCall = true;
+                    AssertTrue(ex is InvalidOperationException, "CoreCallException inherits InvalidOperationException");
+                    AssertTrue(cyrillicRe.IsMatch(ex.MessageRu), "CoreCallException MessageRu is Russian");
+                    AssertFalse(cyrillicRe.IsMatch(ex.MessageEn), "CoreCallException MessageEn is English");
+                    AssertContains(ex.MessageEn, "No servers available to ping.", "CoreCallException MessageEn content");
+                }
+                AssertTrue(caughtCoreCall, "Call() threw CoreCallException");
+
+                // Verify FileNotFoundException type is preserved with bilingual metadata
+                bool caughtFnf = false;
+                try
+                {
+                    Storage.ImportFromOutput(Path.Combine(tmp, "output"), settings, Path.Combine(tmp, "missing_file.json"));
+                }
+                catch (FileNotFoundException fnfEx)
+                {
+                    caughtFnf = true;
+                    AssertContains(CoreError.GetRu(fnfEx), "Файл не найден:", "FNFE RU metadata");
+                    AssertContains(CoreError.GetEn(fnfEx), "File not found:", "FNFE EN metadata");
+                }
+                AssertTrue(caughtFnf, "ImportFromOutput preserved FileNotFoundException");
+
+                // Verify MainWindow live RU <-> EN event log translation & persistence across restarts
+                MainWindow win1 = new MainWindow(tmpUi, false);
+                AssertEqual(win1.CurrentLanguage, "ru", "default language ru");
+                AssertContains(win1.GetEventLogText(), "готов", "startup log in Russian");
+
+                win1.SetLanguage("en");
+                win1.FlushPendingSettingsSave();
+                AssertEqual(win1.CurrentLanguage, "en", "switched to en");
+                string logAfterSwitch = win1.GetEventLogText();
+                AssertEqual(logAfterSwitch.Split(new string[] { "\r\n" }, StringSplitOptions.None).Length, 1, "no duplicate startup log entry on switch");
+                AssertContains(logAfterSwitch, "ready", "existing startup log translated to English");
+                AssertFalse(cyrillicRe.IsMatch(logAfterSwitch), "no Cyrillic left after switching to EN");
+
+                string cfgPath = Path.Combine(tmpUi, "config", "settings.json");
+                AssertTrue(File.Exists(cfgPath), "settings.json saved on language switch");
+                Dictionary<string, object> savedCfg = JsonUtil.ParseDict(File.ReadAllText(cfgPath, Encoding.UTF8));
+                AssertEqual(JsonUtil.GetStr(savedCfg, "language", ""), "en", "persisted language is en");
+
+                // Restart 1: must launch directly in EN with zero Russian log entries
+                MainWindow win2 = new MainWindow(tmpUi, false);
+                AssertEqual(win2.CurrentLanguage, "en", "restarted in en");
+                string logWin2 = win2.GetEventLogText();
+                AssertContains(logWin2, "ready", "restarted startup log in English");
+                AssertFalse(cyrillicRe.IsMatch(logWin2), "no Cyrillic in restarted EN log");
+
+                // Switch back to RU and restart again
+                win2.SetLanguage("ru");
+                win2.FlushPendingSettingsSave();
+                MainWindow win3 = new MainWindow(tmpUi, false);
+                AssertEqual(win3.CurrentLanguage, "ru", "restarted in ru");
+                AssertContains(win3.GetEventLogText(), "готов", "restarted startup log in Russian");
+            }
+            finally
+            {
+                AppLogger.Configure(null, false);
+                SafeDeleteDir(tmp);
+                SafeDeleteDir(tmpUi);
+            }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -1068,6 +1206,7 @@ namespace HappServerExtractorTests
             RunTest("14. CoreSession commands, Zero-Secrets sanitizer & stats", TestCoreSessionCommandsAndZeroSecrets);
             RunTest("15. Session DB persistence, output/ fallback, full reset & import_output", TestSessionDbPersistenceFallbackAndFullReset);
             RunTest("16. WPF UI smoke render & CLI flag detection", TestWpfUiSmokeAndCliFlags);
+            RunTest("17. English file logs, bilingual errors & live RU/EN GUI log persistence", TestEnglishFileLogsBilingualErrorsAndGuiLogPersistence);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Results: {0} passed, {1} failed (total {2})", _passed, _failed, _passed + _failed));

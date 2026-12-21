@@ -109,7 +109,7 @@ namespace HappServerExtractorUI
         private int _happPid = 0;
         private string _outputDir = "";
         private string _logsDir = "";
-        private string _appVersion = "2.3.1";
+        private string _appVersion = AppInfo.Version;
         private bool _busy = false;
         private bool _pinging = false;
 
@@ -118,10 +118,27 @@ namespace HappServerExtractorUI
         private int _pingAliveCount = 0;
         private int _pingDeadCount = 0;
 
+        private sealed class LogEntry
+        {
+            public string Timestamp;
+            public string Ru;
+            public string En;
+
+            public string Format(bool isEn)
+            {
+                return string.Format(CultureInfo.InvariantCulture, "[{0}] {1}", Timestamp, isEn ? En : Ru);
+            }
+        }
+
         private List<SubViewModel> _subscriptions = new List<SubViewModel>();
         private List<ServerViewModel> _servers = new List<ServerViewModel>();
-        private List<string> _logs = new List<string>();
+        private List<LogEntry> _logs = new List<LogEntry>();
         private Dictionary<string, object> _settings = new Dictionary<string, object>();
+        private bool _langChangedByUser = false;
+        private bool _themeChangedByUser = false;
+        private bool _autoCopyChangedByUser = false;
+        private readonly object _saveSync = new object();
+        private Task _pendingSaveTask = null;
 
         private Border _frameBorder;
         private Grid _rootGrid;
@@ -162,9 +179,9 @@ namespace HappServerExtractorUI
             _bridge = previewOnly ? null : new CoreSession(_appDir, null);
 
             ConfigureWindow();
-            AppendLog(T(
+            AppendLog(
                 "Happ Server Extractor v" + _appVersion + " готов. Нажмите «Извлечь из Happ».",
-                "Happ Server Extractor v" + _appVersion + " ready. Click \"Extract from Happ\"."));
+                "Happ Server Extractor v" + _appVersion + " ready. Click \"Extract from Happ\".");
             RebuildShell();
 
             if (!previewOnly)
@@ -364,23 +381,101 @@ namespace HappServerExtractorUI
                 try { DestroyIcon(_hIconSmall); } catch { }
                 _hIconSmall = IntPtr.Zero;
             }
+            FlushPendingSettingsSave();
             if (_bridge != null)
             {
                 _bridge.Dispose();
             }
         }
 
-        private void AppendLog(string msg)
+        public string CurrentLanguage
         {
-            string line = string.Format("[{0}] {1}", DateTime.Now.ToString("HH:mm:ss"), msg);
-            _logs.Add(line);
+            get { return _lang; }
+        }
+
+        public string GetEventLogText()
+        {
+            return FormatAllLogs();
+        }
+
+        public void SetLanguage(string langKey)
+        {
+            if (langKey != "ru" && langKey != "en")
+                return;
+            if (_lang == langKey)
+                return;
+            _lang = langKey;
+            _langChangedByUser = true;
+            _settings["language"] = _lang;
+            RunSaveSettingsSilent();
+            RefreshAllPingVisuals();
+            RebuildShell();
+        }
+
+        public void FlushPendingSettingsSave()
+        {
+            Task pending;
+            lock (_saveSync)
+            {
+                pending = _pendingSaveTask;
+            }
+            if (pending != null)
+            {
+                try { pending.Wait(2000); } catch { }
+            }
+        }
+
+        private void AppendLog(string ru, string en)
+        {
+            LogEntry entry = new LogEntry();
+            entry.Timestamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            entry.Ru = ru ?? "";
+            entry.En = en ?? "";
+            _logs.Add(entry);
             if (_logs.Count > 150)
                 _logs.RemoveAt(0);
             if (_logBox != null)
             {
-                _logBox.Text = string.Join("\r\n", _logs.ToArray());
+                _logBox.Text = FormatAllLogs();
                 _logBox.ScrollToEnd();
             }
+        }
+
+        private void AppendErrorLog(string prefixRu, string prefixEn, Exception ex)
+        {
+            AppendLog(prefixRu + CoreError.GetRu(ex), prefixEn + CoreError.GetEn(ex));
+        }
+
+        private string FormatErrorMessage(Exception ex)
+        {
+            return IsEn ? CoreError.GetEn(ex) : CoreError.GetRu(ex);
+        }
+
+        private string FormatAllLogs()
+        {
+            if (_logs.Count == 0)
+                return "";
+            bool isEn = IsEn;
+            string[] lines = new string[_logs.Count];
+            for (int i = 0; i < _logs.Count; i++)
+                lines[i] = _logs[i].Format(isEn);
+            return string.Join("\r\n", lines);
+        }
+
+        private static string FormatSubLabelRu(string subName)
+        {
+            if (subName == "Все подписки (All)")
+                return "Все подписки";
+            return subName ?? "";
+        }
+
+        private static string FormatSubLabelEn(string subName)
+        {
+            if (subName == "Все подписки (All)")
+                return "All subscriptions";
+            if (subName == "Выбранные узлы")
+                return "Selected nodes";
+            return subName ?? "";
         }
 
         private void ShowToast(string msg, bool isError)
@@ -588,6 +683,7 @@ namespace HappServerExtractorUI
                 bool targetDark = !_theme.IsDark;
                 bool sysDark = AppTheme.DetectWindowsDarkTheme();
                 _themeMode = (targetDark == sysDark) ? "system" : (targetDark ? "dark" : "light");
+                _themeChangedByUser = true;
                 _settings["theme"] = _themeMode;
                 _theme = targetDark ? AppTheme.CreateDark() : AppTheme.CreateLight();
                 RunSaveSettingsSilent();
@@ -596,6 +692,7 @@ namespace HappServerExtractorUI
             themeBtn.MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e)
             {
                 _themeMode = "system";
+                _themeChangedByUser = true;
                 _settings["theme"] = _themeMode;
                 _theme = ResolveTheme();
                 RunSaveSettingsSilent();
@@ -724,13 +821,7 @@ namespace HappServerExtractorUI
             btn.ToolTip = (langKey == "ru") ? "Русский интерфейс" : "English interface";
             btn.Click += delegate
             {
-                if (_lang == langKey)
-                    return;
-                _lang = langKey;
-                _settings["language"] = _lang;
-                RunSaveSettingsSilent();
-                RefreshAllPingVisuals();
-                RebuildShell();
+                SetLanguage(langKey);
             };
             return btn;
         }
@@ -950,6 +1041,7 @@ namespace HappServerExtractorUI
             toggles.Children.Add(UiFactory.MakeHardwareToggle(_autoCopy, T("Авто-буфер", "Auto-copy"), _theme, delegate(bool isOn)
             {
                 _autoCopy = isOn;
+                _autoCopyChangedByUser = true;
                 _settings["auto_copy_clipboard"] = _autoCopy;
                 RunSaveSettingsSilent();
             }));
@@ -1482,7 +1574,7 @@ namespace HappServerExtractorUI
             if (!_logExpanded && _logs.Count > 0)
             {
                 TextBlock last = new TextBlock();
-                last.Text = _logs[_logs.Count - 1];
+                last.Text = _logs[_logs.Count - 1].Format(IsEn);
                 last.Foreground = _theme.TextMuted;
                 last.FontSize = 10.6;
                 last.FontFamily = AppTheme.FontMono;
@@ -1518,7 +1610,7 @@ namespace HappServerExtractorUI
                 _logBox.FontFamily = AppTheme.FontMono;
                 _logBox.FontSize = 11.4;
                 _logBox.Padding = new Thickness(12, 6, 12, 6);
-                _logBox.Text = string.Join("\r\n", _logs.ToArray());
+                _logBox.Text = FormatAllLogs();
                 _logBox.Resources.Add(typeof(ScrollBar), UiFactory.BuildMinimalScrollBarStyle(_theme));
                 _logBox.ScrollToEnd();
                 logBgWrap.Child = _logBox;
@@ -1721,7 +1813,7 @@ namespace HappServerExtractorUI
                 {
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
-                        ShowToast(T("Не удалось открыть конфигурацию: ", "Failed to open configuration: ") + ex.Message, true);
+                        ShowToast(T("Не удалось открыть конфигурацию: ", "Failed to open configuration: ") + FormatErrorMessage(ex), true);
                     }));
                 }
             });
@@ -1753,21 +1845,45 @@ namespace HappServerExtractorUI
                         if (cfg != null)
                         {
                             _settings = cfg;
-                            _autoCopy = GetBool(cfg, "auto_copy_clipboard", true);
-                            string savedLang = GetStr(cfg, "language", _lang);
-                            if (savedLang == "en" || savedLang == "ru")
-                                _lang = savedLang;
-                            string savedTheme = GetStr(cfg, "theme", _themeMode);
-                            if (savedTheme == "system" || savedTheme == "dark" || savedTheme == "light")
+                            if (_autoCopyChangedByUser)
                             {
-                                _themeMode = savedTheme;
-                                _theme = ResolveTheme();
+                                _settings["auto_copy_clipboard"] = _autoCopy;
+                            }
+                            else
+                            {
+                                _autoCopy = GetBool(cfg, "auto_copy_clipboard", true);
+                            }
+
+                            if (_langChangedByUser)
+                            {
+                                _settings["language"] = _lang;
+                            }
+                            else
+                            {
+                                string savedLang = GetStr(cfg, "language", _lang);
+                                if (savedLang == "en" || savedLang == "ru")
+                                    _lang = savedLang;
+                            }
+
+                            if (_themeChangedByUser)
+                            {
+                                _settings["theme"] = _themeMode;
+                            }
+                            else
+                            {
+                                string savedTheme = GetStr(cfg, "theme", _themeMode);
+                                if (savedTheme == "system" || savedTheme == "dark" || savedTheme == "light")
+                                {
+                                    _themeMode = savedTheme;
+                                    _theme = ResolveTheme();
+                                }
                             }
                         }
 
-                        AppendLog(_happRunning
-                            ? T("Happ.exe обнаружен (PID: " + _happPid + ")", "Happ.exe detected (PID: " + _happPid + ")")
-                            : T("Happ.exe не запущен.", "Happ.exe is not running."));
+                        if (_happRunning)
+                            AppendLog("Happ.exe обнаружен (PID: " + _happPid + ")", "Happ.exe detected (PID: " + _happPid + ")");
+                        else
+                            AppendLog("Happ.exe не запущен.", "Happ.exe is not running.");
 
                         Dictionary<string, object> cached = GetDict(data, "cached_session");
                         if (cached != null && GetBool(cached, "has_data", false) && _servers.Count == 0)
@@ -1783,8 +1899,8 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _busy = false;
-                        AppendLog(T("Ошибка статуса: ", "Status error: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Ошибка статуса: ", "Status error: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -1796,7 +1912,7 @@ namespace HappServerExtractorUI
             if (_bridge == null || _busy)
                 return;
             _busy = true;
-            AppendLog(T("Извлечение серверов из памяти Happ.exe...", "Extracting servers from Happ.exe memory..."));
+            AppendLog("Извлечение серверов из памяти Happ.exe...", "Extracting servers from Happ.exe memory...");
             RebuildShell();
 
             Task.Run(delegate
@@ -1817,8 +1933,8 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _busy = false;
-                        AppendLog(T("Сбой извлечения: ", "Extraction failed: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Сбой извлечения: ", "Extraction failed: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -1842,7 +1958,7 @@ namespace HappServerExtractorUI
             _pingDeadCount = 0;
             _scanElapsed = 0.0;
 
-            AppendLog(T("База серверов и буфер обмена очищены.", "Server database and clipboard cleared."));
+            AppendLog("База серверов и буфер обмена очищены.", "Server database and clipboard cleared.");
             ShowToast(T("База серверов и буфер очищены", "Database & clipboard cleared"), false);
             RebuildShell();
 
@@ -1948,15 +2064,15 @@ namespace HappServerExtractorUI
             string src = GetStr(cached, "source", "db");
             if (src == "db")
             {
-                AppendLog(string.Format(
-                    T("Восстановлено из базы: {0} подп., {1} узлов.", "Restored from database: {0} subs, {1} nodes."),
-                    _subscriptions.Count, _totalServers));
+                AppendLog(
+                    string.Format(CultureInfo.InvariantCulture, "Восстановлено из базы: {0} подп., {1} узлов.", _subscriptions.Count, _totalServers),
+                    string.Format(CultureInfo.InvariantCulture, "Restored from database: {0} subs, {1} nodes.", _subscriptions.Count, _totalServers));
             }
             else
             {
-                AppendLog(string.Format(
-                    T("Восстановлено из экспорта: {0} подп., {1} узлов.", "Restored from saved export: {0} subs, {1} nodes."),
-                    _subscriptions.Count, _totalServers));
+                AppendLog(
+                    string.Format(CultureInfo.InvariantCulture, "Восстановлено из экспорта: {0} подп., {1} узлов.", _subscriptions.Count, _totalServers),
+                    string.Format(CultureInfo.InvariantCulture, "Restored from saved export: {0} subs, {1} nodes.", _subscriptions.Count, _totalServers));
             }
         }
 
@@ -2019,7 +2135,9 @@ namespace HappServerExtractorUI
             if (!foundSel)
                 _selectedSubKey = AllSubKey;
 
-            AppendLog(string.Format(T("Извлечено: {0} подписок, {1} узлов ({2:0.00}с).", "Extracted: {0} subscriptions, {1} nodes ({2:0.00}s)."), _subscriptions.Count, _totalServers, _scanElapsed));
+            AppendLog(
+                string.Format(CultureInfo.InvariantCulture, "Извлечено: {0} подписок, {1} узлов ({2:0.00}с).", _subscriptions.Count, _totalServers, _scanElapsed),
+                string.Format(CultureInfo.InvariantCulture, "Extracted: {0} subscriptions, {1} nodes ({2:0.00}s).", _subscriptions.Count, _totalServers, _scanElapsed));
         }
 
         private void RunPingAsync()
@@ -2034,7 +2152,9 @@ namespace HappServerExtractorUI
             _busy = true;
             _pinging = true;
             string subKey = _selectedSubKey;
-            AppendLog(T("Проверка пинга (", "Pinging (") + (subKey == AllSubKey ? T("все подписки", "all subscriptions") : subKey) + ")...");
+            AppendLog(
+                "Проверка пинга (" + (subKey == AllSubKey ? "все подписки" : subKey) + ")...",
+                "Pinging (" + (subKey == AllSubKey ? "all subscriptions" : subKey) + ")...");
             RebuildShell();
 
             Dictionary<string, object> args = new Dictionary<string, object>();
@@ -2095,10 +2215,12 @@ namespace HappServerExtractorUI
                         int totalSub = GetInt(data, "total", 0);
                         double elapsed = GetDouble(data, "elapsed_sec", 0.0);
                         int bestMs = GetInt(data, "best_ms", 0);
-                        string bestStr = bestMs > 0 ? (T(", лучший ", ", best ") + bestMs + T(" мс", " ms")) : "";
-                        string msg = string.Format(T("Пинг готов за {0:0.0}с: рабочих {1}/{2}{3}", "Ping done in {0:0.0}s: alive {1}/{2}{3}"), elapsed, aliveSub, totalSub, bestStr);
-                        AppendLog(msg);
-                        ShowToast(msg, aliveSub == 0);
+                        string bestRu = bestMs > 0 ? (", лучший " + bestMs + " мс") : "";
+                        string bestEn = bestMs > 0 ? (", best " + bestMs + " ms") : "";
+                        string msgRu = string.Format(CultureInfo.InvariantCulture, "Пинг готов за {0:0.0}с: рабочих {1}/{2}{3}", elapsed, aliveSub, totalSub, bestRu);
+                        string msgEn = string.Format(CultureInfo.InvariantCulture, "Ping done in {0:0.0}s: alive {1}/{2}{3}", elapsed, aliveSub, totalSub, bestEn);
+                        AppendLog(msgRu, msgEn);
+                        ShowToast(IsEn ? msgEn : msgRu, aliveSub == 0);
                         RebuildShell();
                     }));
                 }
@@ -2108,8 +2230,8 @@ namespace HappServerExtractorUI
                     {
                         _busy = false;
                         _pinging = false;
-                        AppendLog(T("Ошибка пинга: ", "Ping error: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Ошибка пинга: ", "Ping error: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -2176,8 +2298,8 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _busy = false;
-                        AppendLog(T("Ошибка импорта: ", "Import error: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Ошибка импорта: ", "Import error: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -2217,11 +2339,16 @@ namespace HappServerExtractorUI
                         int cnt = GetInt(data, "count", 0);
                         bool copied = GetBool(data, "copied", false);
                         string subName = GetStr(data, "sub_name", "");
-                        string msg = copied
-                            ? string.Format(T("Готово: {0} узлов ({1}) • скопировано в буфер", "Done: {0} nodes ({1}) • copied to clipboard"), cnt, subName)
-                            : string.Format(T("Экспортировано: {0} узлов ({1})", "Exported: {0} nodes ({1})"), cnt, subName);
-                        AppendLog(msg);
-                        ShowToast(msg, false);
+                        string subRu = FormatSubLabelRu(subName);
+                        string subEn = FormatSubLabelEn(subName);
+                        string msgRu = copied
+                            ? string.Format(CultureInfo.InvariantCulture, "Готово: {0} узлов ({1}) • скопировано в буфер", cnt, subRu)
+                            : string.Format(CultureInfo.InvariantCulture, "Экспортировано: {0} узлов ({1})", cnt, subRu);
+                        string msgEn = copied
+                            ? string.Format(CultureInfo.InvariantCulture, "Done: {0} nodes ({1}) • copied to clipboard", cnt, subEn)
+                            : string.Format(CultureInfo.InvariantCulture, "Exported: {0} nodes ({1})", cnt, subEn);
+                        AppendLog(msgRu, msgEn);
+                        ShowToast(IsEn ? msgEn : msgRu, false);
                         RebuildShell();
                     }));
                 }
@@ -2230,8 +2357,8 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _busy = false;
-                        AppendLog(T("Ошибка экспорта: ", "Export error: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Ошибка экспорта: ", "Export error: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -2252,12 +2379,12 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         ShowToast(T("Ссылка скопирована: ", "Link copied: ") + sv.Name, false);
-                        AppendLog(T("Скопирована ссылка: ", "Copied link: ") + sv.Name);
+                        AppendLog("Скопирована ссылка: " + sv.Name, "Copied link: " + sv.Name);
                     }));
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(ex.Message, true); }));
+                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(FormatErrorMessage(ex), true); }));
                 }
             });
         }
@@ -2298,12 +2425,12 @@ namespace HappServerExtractorUI
                     {
                         int cnt = GetInt(data, "count", 0);
                         ShowToast(T("Скопировано ссылок: ", "Links copied: ") + cnt, false);
-                        AppendLog(T("Скопировано ссылок в буфер: ", "Copied links to clipboard: ") + cnt);
+                        AppendLog("Скопировано ссылок в буфер: " + cnt, "Copied links to clipboard: " + cnt);
                     }));
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(ex.Message, true); }));
+                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(FormatErrorMessage(ex), true); }));
                 }
             });
         }
@@ -2322,7 +2449,8 @@ namespace HappServerExtractorUI
                     {
                         _busy = false;
                         string file = GetStr(data, "file", "");
-                        AppendLog(T("Диагностика сохранена: ", "Diagnostics saved: ") + System.IO.Path.GetFileName(file));
+                        string diagFileName = System.IO.Path.GetFileName(file);
+                        AppendLog("Диагностика сохранена: " + diagFileName, "Diagnostics saved: " + diagFileName);
                         ShowToast(T("Диагностика сохранена", "Diagnostics saved"), false);
                         RebuildShell();
                     }));
@@ -2332,8 +2460,8 @@ namespace HappServerExtractorUI
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _busy = false;
-                        AppendLog(T("Ошибка диагностики: ", "Diagnostics error: ") + ex.Message);
-                        ShowToast(ex.Message, true);
+                        AppendErrorLog("Ошибка диагностики: ", "Diagnostics error: ", ex);
+                        ShowToast(FormatErrorMessage(ex), true);
                         RebuildShell();
                     }));
                 }
@@ -2353,13 +2481,13 @@ namespace HappServerExtractorUI
                     {
                         int rem = GetInt(data, "removed", 0);
                         _logs.Clear();
-                        AppendLog(T("Логи очищены (удалено файлов: " + rem + ").", "Logs cleared (files removed: " + rem + ")."));
+                        AppendLog("Логи очищены (удалено файлов: " + rem + ").", "Logs cleared (files removed: " + rem + ").");
                         ShowToast(T("Очищено логов: ", "Logs removed: ") + rem, false);
                     }));
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(ex.Message, true); }));
+                    Dispatcher.BeginInvoke(new Action(delegate { ShowToast(FormatErrorMessage(ex), true); }));
                 }
             });
         }
@@ -2368,16 +2496,25 @@ namespace HappServerExtractorUI
         {
             if (_bridge == null)
                 return;
+            Dictionary<string, object> snapshot = new Dictionary<string, object>(_settings);
             Dictionary<string, object> args = new Dictionary<string, object>();
-            args["settings"] = new Dictionary<string, object>(_settings);
-            Task.Run(delegate
+            args["settings"] = snapshot;
+            lock (_saveSync)
             {
-                try
+                Task prev = _pendingSaveTask;
+                _pendingSaveTask = Task.Run(delegate
                 {
-                    _bridge.Call("save_settings", args);
-                }
-                catch { }
-            });
+                    if (prev != null)
+                    {
+                        try { prev.Wait(); } catch { }
+                    }
+                    try
+                    {
+                        _bridge.Call("save_settings", args);
+                    }
+                    catch { }
+                });
+            }
         }
 
         // Synthetic preview data (strictly Zero-Secrets, mirrors reference mockup)
@@ -2415,9 +2552,15 @@ namespace HappServerExtractorUI
             AddPreviewSrv(8, "Japan Tokyo", "Nordic VPN", "Shadowsocks", "jp1.example-node.test", 8388, false, 0, "timeout");
 
             _logs.Clear();
-            AppendLog(T("Подключено к клиенту Happ (PID 14284). Сканирование памяти инициализировано.", "Attached to Happ client (PID 14284). Memory scanning initialized."));
-            AppendLog(T("Извлечено 95 узлов из 2 подписок (Nordic VPN, Vortex).", "Extracted 95 raw server configs across 2 subscriptions (Nordic VPN, Vortex)."));
-            AppendLog(T("Параллельная проверка TCP/QUIC завершена за 0.42с (рабочих 6, недоступных 3).", "Completed parallel TCP/QUIC latency check in 0.42s (6 alive, 3 unreachable)."));
+            AppendLog(
+                "Подключено к клиенту Happ (PID 14284). Сканирование памяти инициализировано.",
+                "Attached to Happ client (PID 14284). Memory scanning initialized.");
+            AppendLog(
+                "Извлечено 95 узлов из 2 подписок (Nordic VPN, Vortex).",
+                "Extracted 95 raw server configs across 2 subscriptions (Nordic VPN, Vortex).");
+            AppendLog(
+                "Параллельная проверка TCP/QUIC завершена за 0.42с (рабочих 6, недоступных 3).",
+                "Completed parallel TCP/QUIC latency check in 0.42s (6 alive, 3 unreachable).");
 
             RebuildShell();
         }

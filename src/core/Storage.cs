@@ -71,7 +71,7 @@ namespace HappServerExtractorCore
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Warning("Storage", "Не удалось прочитать настройки " + cfgPath + ": " + ex.Message);
+                    AppLogger.Warning("Storage", "Failed to read settings file " + cfgPath + ": " + ex.Message);
                 }
             }
             return settings;
@@ -232,7 +232,7 @@ namespace HappServerExtractorCore
             payload["ping_results"] = pingSerialized;
 
             AtomicWriteJson(dbPath, payload);
-            AppLogger.Info("Storage", string.Format("База серверов сохранена: {0} ({1} узлов, {2} подп.)", dbPath, servers.Count, subsSerialized.Count));
+            AppLogger.Info("Storage", string.Format(CultureInfo.InvariantCulture, "Server database saved: {0} ({1} nodes, {2} subs)", dbPath, servers.Count, subsSerialized.Count));
             return dbPath;
         }
 
@@ -259,12 +259,12 @@ namespace HappServerExtractorCore
             try
             {
                 AtomicWriteJson(dbPath, payload);
-                AppLogger.Info("Storage", "Локальная база серверов очищена: " + dbPath);
+                AppLogger.Info("Storage", "Local server database cleared: " + dbPath);
                 return true;
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("Storage", "Не удалось очистить базу серверов " + dbPath + ": " + ex.Message);
+                AppLogger.Warning("Storage", "Failed to clear server database " + dbPath + ": " + ex.Message);
                 return false;
             }
         }
@@ -734,7 +734,7 @@ namespace HappServerExtractorCore
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("Storage", "Ошибка импорта JSON " + jsonPath + ": " + ex.Message);
+                AppLogger.Warning("Storage", "Failed to import JSON file " + jsonPath + ": " + ex.Message);
                 return null;
             }
         }
@@ -776,7 +776,7 @@ namespace HappServerExtractorCore
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Warning("Storage", "Ошибка чтения TXT-файла " + fpath + ": " + ex.Message);
+                    AppLogger.Warning("Storage", "Failed to read TXT file " + fpath + ": " + ex.Message);
                 }
             }
 
@@ -797,7 +797,10 @@ namespace HappServerExtractorCore
             if (!string.IsNullOrEmpty(filePath))
             {
                 if (!File.Exists(filePath))
-                    throw new FileNotFoundException("Файл не найден: " + filePath, filePath);
+                    throw CoreError.Attach(
+                        new FileNotFoundException("Файл не найден: " + filePath, filePath),
+                        "Файл не найден: " + filePath,
+                        "File not found: " + filePath);
                 if (filePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
                     SessionDbLoadResult jRes = LoadJsonExportFile(filePath);
@@ -873,7 +876,7 @@ namespace HappServerExtractorCore
                     SessionDbLoadResult res = LoadJsonExportFile(jsonPath);
                     if (res != null)
                     {
-                        AppLogger.Info("Storage", "Импортирован список серверов из " + jsonPath + " (" + res.Servers.Count + " узлов)");
+                        AppLogger.Info("Storage", "Imported server list from " + jsonPath + " (" + res.Servers.Count + " nodes)");
                         return res;
                     }
                 }
@@ -884,7 +887,7 @@ namespace HappServerExtractorCore
                 SessionDbLoadResult res = LoadTxtExportFiles(txtCandidates);
                 if (res != null)
                 {
-                    AppLogger.Info("Storage", "Импортирован список серверов из TXT в output/: " + res.Servers.Count + " узлов");
+                    AppLogger.Info("Storage", "Imported server list from TXT in output/: " + res.Servers.Count + " nodes");
                     return res;
                 }
             }
@@ -983,7 +986,7 @@ namespace HappServerExtractorCore
                         }
                     }
 
-                    AppLogger.Info("Storage", string.Format("Загружена база серверов из {0} ({1} узлов, {2} подп.)", dbPath, servers.Count, subsSummary.Count));
+                    AppLogger.Info("Storage", string.Format(CultureInfo.InvariantCulture, "Loaded server database from {0} ({1} nodes, {2} subs)", dbPath, servers.Count, subsSummary.Count));
                     SessionDbLoadResult res = new SessionDbLoadResult();
                     res.HasData = true;
                     res.Source = "db";
@@ -998,7 +1001,7 @@ namespace HappServerExtractorCore
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Warning("Storage", "Ошибка чтения базы серверов " + dbPath + ": " + ex.Message);
+                    AppLogger.Warning("Storage", "Failed to read server database " + dbPath + ": " + ex.Message);
                     return new SessionDbLoadResult();
                 }
             }

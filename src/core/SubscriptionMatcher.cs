@@ -93,7 +93,7 @@ namespace HappServerExtractorCore
             }
             catch (Exception ex)
             {
-                AppLogger.Warning("Subscription", "Не удалось прочитать subscription_log.txt: " + ex.Message);
+                AppLogger.Warning("Subscription", "Failed to read subscription_log.txt: " + ex.Message);
                 return new List<Dictionary<string, object>>();
             }
 
@@ -642,7 +642,7 @@ namespace HappServerExtractorCore
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Warning("Subscription", "Не удалось извлечь метаданные подписок из памяти: " + ex.Message);
+                    AppLogger.Warning("Subscription", "Failed to extract subscription metadata from memory: " + ex.Message);
                 }
             }
 
@@ -858,14 +858,14 @@ namespace HappServerExtractorCore
                 classifiedSummary[uniqueTitle] = info;
             }
 
-            AppLogger.Info("Subscription", "Классифицировано подписок: " + classifiedSummary.Count);
+            AppLogger.Info("Subscription", "Classified subscriptions: " + classifiedSummary.Count);
             foreach (KeyValuePair<string, Dictionary<string, object>> kv in classifiedSummary)
             {
                 AppLogger.Info(
                     "Subscription",
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "  • {0}: {1} серверов (ID: {2}, score: {3}, reason: {4})",
+                        "  - {0}: {1} servers (ID: {2}, score: {3}, reason: {4})",
                         kv.Key,
                         JsonUtil.GetInt(kv.Value, "server_count", 0),
                         JsonUtil.GetStr(kv.Value, "id", ""),

@@ -9,8 +9,74 @@ namespace HappServerExtractorCore
 {
     public static class AppInfo
     {
-        public const string Version = "2.3.1";
+        public const string Version = "2.3.2";
         public const string AppName = "Happ Server Extractor";
+    }
+
+    public class CoreCallException : InvalidOperationException
+    {
+        public readonly string MessageRu;
+        public readonly string MessageEn;
+
+        public CoreCallException(string ru, string en)
+            : base(!string.IsNullOrEmpty(ru) ? ru : (en ?? ""))
+        {
+            MessageRu = !string.IsNullOrEmpty(ru) ? ru : (en ?? "");
+            MessageEn = !string.IsNullOrEmpty(en) ? en : (ru ?? "");
+        }
+    }
+
+    public static class CoreError
+    {
+        private const string RuKey = "HappCoreError_Ru";
+        private const string EnKey = "HappCoreError_En";
+
+        public static T Attach<T>(T ex, string ru, string en) where T : Exception
+        {
+            if (ex != null)
+            {
+                ex.Data[RuKey] = ru ?? "";
+                ex.Data[EnKey] = en ?? "";
+            }
+            return ex;
+        }
+
+        public static InvalidOperationException InvalidOp(string ru, string en)
+        {
+            return Attach(new InvalidOperationException(ru ?? ""), ru, en);
+        }
+
+        public static string GetRu(Exception ex)
+        {
+            if (ex == null)
+                return "";
+            CoreCallException cce = ex as CoreCallException;
+            if (cce != null)
+                return cce.MessageRu ?? "";
+            if (ex.Data != null && ex.Data.Contains(RuKey))
+            {
+                string val = ex.Data[RuKey] as string;
+                if (!string.IsNullOrEmpty(val))
+                    return val;
+            }
+            return ex.Message ?? "";
+        }
+
+        public static string GetEn(Exception ex)
+        {
+            if (ex == null)
+                return "";
+            CoreCallException cce = ex as CoreCallException;
+            if (cce != null)
+                return cce.MessageEn ?? "";
+            if (ex.Data != null && ex.Data.Contains(EnKey))
+            {
+                string val = ex.Data[EnKey] as string;
+                if (!string.IsNullOrEmpty(val))
+                    return val;
+            }
+            return ex.Message ?? "";
+        }
     }
 
     public static class AppLogger
