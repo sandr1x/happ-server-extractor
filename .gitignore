@@ -1,0 +1,63 @@
+# ==============================================================================
+# Runtime user data, exported configs, logs & personal secrets (NEVER commit!)
+# ==============================================================================
+config/
+data/
+output/
+logs/
+servers_db.json
+happ_servers*.txt
+happ_servers*.json
+happ_servers*.csv
+diagnostics_*.json
+*.log
+
+# ==============================================================================
+# Build artifacts, binaries & local code-signing certificates
+# ==============================================================================
+*.exe
+*.dll
+*.pdb
+*.cer
+*.crt
+*.pfx
+*.p12
+*.snk
+bin/
+obj/
+preview_*.png
+*.err.txt
+
+# ==============================================================================
+# Temporary & OS files
+# ==============================================================================
+*.tmp
+*.bak
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ==============================================================================
+# IDE & Editor files
+# ==============================================================================
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# ==============================================================================
+# Python & Node.js (safety exclusions)
+# ==============================================================================
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+node_modules/
+npm-debug.log*
