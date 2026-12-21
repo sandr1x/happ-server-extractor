@@ -1,12 +1,17 @@
 # Happ Server Extractor
 
-> **[Русский](#-описание)** | **[English](#-overview)**
+<img width="2560" height="1280" alt="Gemini_Generated_Image_e60e961efeb999f2" src="https://github.com/user-attachments/assets/266aa83b-e626-4fd2-ad31-2f075eb6253a" />
 
 ---
+
+> **[Русский](#-описание)** | **[English](#-overview)**
 
 ## 🇷🇺 Описание
 
 **Happ Server Extractor** — полностью автономная портативная утилита для Windows 10/11 (x64) на чистом **C# 5.0 (.NET Framework 4.x WPF)**, которая извлекает адреса и параметры прокси-серверов из запущенного VPN-клиента **Happ** (HAP) и экспортирует их в стандартные URI-ссылки (`.txt` / буфер обмена), JSON и CSV.
+
+<img width="1556" height="515" alt="image" src="https://github.com/user-attachments/assets/a28328bd-92fe-4691-8e00-6d4e7a64d442" />
+
 
 В первую очередь утилита создавалась и полностью протестирована для **[v2rayN](https://github.com/2dust/v2rayN)**, однако стандартный формат экспортируемых ссылок позволяет переносить список серверов и в другие аналогичные Xray / sing-box клиенты (например, **[NekoBox / NekoRay](https://github.com/qr243vbi/nekobox)**, **Throne**, **Hiddify**, **Karing**, **v2rayNG** и др.).
 
